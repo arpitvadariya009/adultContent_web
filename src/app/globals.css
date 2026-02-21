@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Light Mode (Day) - White Base */
+  --background: #ffffff;
+  --surface: #f3f4f6;
+  --primary: #000000; /* Black Accent */
+  --secondary: #333333;
+  --text-primary: #000000;
+  --text-secondary: #4b5563;
+  
+  --shadow-color: rgba(0, 0, 0, 0.1);
+  --glow-primary: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+[data-theme='dark'] {
+  /* Dark Mode (Night) - Black Base */
+  --background: #000000;
+  --surface: #121212;
+  --primary: #ffffff; /* White Accent */
+  --secondary: #e5e5e5;
+  --text-primary: #ffffff;
+  --text-secondary: #a3a3a3;
+  
+  --shadow-color: rgba(255, 255, 255, 0.1);
+  --glow-primary: 0 0 15px rgba(255, 255, 255, 0.3);
+}
+
+body {
+  font-family: 'Outfit', sans-serif;
+  color: var(--text-primary);
+  background-color: var(--background);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Glassmorphism Utilities */
+/* Glassmorphism Utilities */
+.glass {
+  background: var(--surface); /* Fallback */
+  background: color-mix(in srgb, var(--surface), transparent 30%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-theme='light'] .glass {
+   border: 1px solid rgba(0, 0, 0, 0.05);
+   background: color-mix(in srgb, var(--surface), transparent 20%);
+}
+
+.glass-panel {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface), transparent 80%);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+[data-theme='light'] .glass-panel {
+    border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+/* Scrollbar Hiding & Styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 10px rgba(157, 0, 255, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(157, 0, 255, 0.6); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.6s ease-out forwards;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2s infinite;
+}
