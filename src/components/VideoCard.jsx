@@ -2,65 +2,162 @@
 
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import HLSVideoPlayer from '@/components/HLSVideoPlayer';
-
-// Helper to generate a consistent mock duration based on ID
-const getMockDuration = (id) => {
-    if (!id) return "05:00";
-    const numId = parseInt(id, 10) || 0;
-    // Generate minutes between 2 and 8
-    const minutes = (numId % 7) + 2;
-    // Generate seconds between 10 and 59
-    const seconds = (numId % 50) + 10;
-    return `${minutes}:${seconds}`;
-};
+import VideoPlayer from '@/components/VideoPlayer';
 
 const VideoCard = ({ reel }) => {
     const [isHovered, setIsHovered] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [currentThumbIndex, setCurrentThumbIndex] = useState(0);
 
-    // Use consistent mock duration
-    const duration = getMockDuration(reel.id);
+    // ePorner data structure
+    const duration = reel.length_min || "00:00";
+    const views = reel.views ? `${(reel.views / 1000).toFixed(1)}k views` : "0 views";
+    const title = reel.title || `Video #${reel.id}`;
+    const keywordsText = (reel.keywords || '')
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean)
+        .slice(0, 6)
+        .join(', ');
+    const isValidImageUrl = (url) => {
+        if (!url || typeof url !== 'string') return false;
+        const cleaned = url.split('#')[0].split('?')[0].toLowerCase();
+        return cleaned.endsWith('.jpg') || cleaned.endsWith('.jpeg') || cleaned.endsWith('.png');
+    };
+
+    const thumbs = (Array.isArray(reel.thumbs) ? reel.thumbs : []).filter((t) => isValidImageUrl(t?.src));
+    const thumbnail = thumbs[0]?.src || '';
 
     const hoverTimeoutRef = useRef(null);
-    const isNewRelease = reel.id % 5 === 0;
+    const rotationIntervalRef = useRef(null);
+    const rotationStepRef = useRef(0);
+    const touchHoldTimeoutRef = useRef(null);
+    const touchHoldActiveRef = useRef(false);
+    const suppressNextClickRef = useRef(false);
+    const isNewRelease = reel.id && parseInt(reel.id.slice(-1), 36) % 5 === 0;
+
+    const stopThumbRotation = () => {
+        if (rotationIntervalRef.current) {
+            clearInterval(rotationIntervalRef.current);
+            rotationIntervalRef.current = null;
+        }
+        rotationStepRef.current = 0;
+    };
+
+    // Auto-rotate thumbnails (ONE full cycle only)
+    const startThumbRotation = () => {
+        stopThumbRotation();
+
+        if (!thumbs || thumbs.length <= 1) return;
+
+        rotationStepRef.current = 0;
+        setCurrentThumbIndex(0);
+
+        rotationIntervalRef.current = setInterval(() => {
+            rotationStepRef.current += 1;
+
+            setCurrentThumbIndex((prev) => {
+                const nextIndex = prev + 1;
+                return nextIndex >= thumbs.length ? thumbs.length - 1 : nextIndex;
+            });
+
+            // After showing the last thumb once, stop.
+            if (rotationStepRef.current >= thumbs.length - 1) {
+                stopThumbRotation();
+            }
+        }, 500);
+    };
+
+    const handleTouchStart = (e) => {
+        // start after 500ms hold
+        touchHoldActiveRef.current = false;
+        if (touchHoldTimeoutRef.current) {
+            clearTimeout(touchHoldTimeoutRef.current);
+            touchHoldTimeoutRef.current = null;
+        }
+
+        touchHoldTimeoutRef.current = setTimeout(() => {
+            touchHoldActiveRef.current = true;
+            suppressNextClickRef.current = true;
+            setIsHovered(true);
+            setIsPlaying(false);
+            startThumbRotation();
+        }, 500);
+    };
+
+    const handleTouchEnd = () => {
+        if (touchHoldTimeoutRef.current) {
+            clearTimeout(touchHoldTimeoutRef.current);
+            touchHoldTimeoutRef.current = null;
+        }
+
+        stopThumbRotation();
+        setIsHovered(false);
+        setIsPlaying(false);
+        setCurrentThumbIndex(0);
+        touchHoldActiveRef.current = false;
+    };
+
+    const handleClick = (e) => {
+        if (suppressNextClickRef.current) {
+            e.preventDefault();
+            suppressNextClickRef.current = false;
+        }
+    };
 
     return (
         <Link href={`/video/${reel.id}`} className="group block relative"
+            onClick={handleClick}
             onMouseEnter={() => {
                 hoverTimeoutRef.current = setTimeout(() => {
                     setIsHovered(true);
-                    setIsPlaying(true);
-                }, 800);
+                    setIsPlaying(false);
+                    startThumbRotation();
+                }, 400);
             }}
             onMouseLeave={() => {
                 if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+                stopThumbRotation();
                 setIsHovered(false);
                 setIsPlaying(false);
+                setCurrentThumbIndex(0);
             }}
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
         >
-            <div className="relative aspect-video glass-panel rounded-2xl overflow-hidden transition-all duration-500 transform group-hover:scale-105 group-hover:border-primary/50 group-hover:z-10 bg-card">
-                {/* Thumbnail */}
-                <img
-                    src={reel.snapshotUrl}
-                    alt={reel.username}
-                    className={`w-full h-full object-cover transition-opacity duration-300 ${isPlaying ? 'opacity-0' : 'opacity-100'}`}
-                    onError={(e) => { e.target.src = 'https://via.placeholder.com/200x300' }}
-                />
+            <div className="relative aspect-video glass-panel rounded-sm overflow-hidden transition-all duration-500 transform group-hover:scale-105 border border-textSecondary/20 group-hover:border-primary/50 group-hover:z-10 bg-card">
+                {/* Thumbnail Carousel */}
+                {thumbs.length > 0 && (
+                    <img
+                        src={thumbs[currentThumbIndex]?.src || thumbnail}
+                        alt={title}
+                        className="w-full h-full object-cover transition-opacity duration-300 opacity-100"
+                        onError={(e) => {
+                            e.target.src = '';
+                        }}
+                    />
+                )}
+
+                {/* Thumbnail Navigation Dots */}
+                {thumbs && thumbs.length > 1 && isHovered && (
+                    <div className="absolute bottom-2 left-1/2 right-1/2 flex justify-center gap-1 z-20">
+                        {thumbs.map((_, index) => (
+                            <div
+                                key={index}
+                                className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${
+                                    currentThumbIndex === index
+                                        ? 'bg-white scale-125'
+                                        : 'bg-white/50 hover:bg-white/75'
+                                }`}
+                            />
+                        ))}
+                    </div>
+                )}
 
                 {/* Video Playback */}
-                <div className={`absolute inset-0 w-full h-full bg-black transition-opacity duration-300 ${isPlaying ? 'opacity-100' : 'opacity-0'}`}>
-                    {isPlaying && (
-                        <HLSVideoPlayer
-                            src={reel.videoUrl}
-                            className="w-full h-full object-cover"
-                            muted={true}
-                            loop={true}
-                            autoPlay={true}
-                        />
-                    )}
-                </div>
+                <div className="absolute inset-0 w-full h-full bg-black transition-opacity duration-300 opacity-0" />
 
                 {/* Loading Effect (3 Dots) */}
                 {isLoading && (
@@ -79,7 +176,7 @@ const VideoCard = ({ reel }) => {
                 )}
 
                 {/* Duration Badge */}
-                {!isPlaying && !isLoading && (
+                {!isLoading && (
                     <div className="absolute bottom-2 right-2 bg-surface/80 backdrop-blur-md text-textPrimary text-[10px] font-bold px-2 py-0.5 rounded-md z-20 transition-opacity border border-textPrimary/10">
                         {duration}
                     </div>
@@ -87,14 +184,15 @@ const VideoCard = ({ reel }) => {
             </div>
 
             {/* Content Info */}
-            <div className="mt-3 px-1">
+            <div className="mt-2 px-1">
                 <h3 className="text-sm font-semibold text-textPrimary mb-1 line-clamp-2 leading-tight group-hover:text-primary transition-colors">
-                    {reel.description || reel.username || `Video #${reel.id}`}
+                    {title}
                 </h3>
                 <div className="flex items-center text-xs text-textSecondary gap-2">
-                    <span className="truncate max-w-[100px]">{reel.username}</span>
-                    <span className="w-1 h-1 bg-textSecondary rounded-full"></span>
-                    <span>{(Math.random() * 10).toFixed(1)}k views</span>
+                    <span className="shrink-0">{views}</span>
+                    {keywordsText ? (
+                        <span className="flex-1 min-w-0 truncate">{keywordsText}</span>
+                    ) : null}
                 </div>
             </div>
         </Link>

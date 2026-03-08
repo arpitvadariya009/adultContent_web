@@ -16,6 +16,8 @@ export const getReelsData = async () => {
             if (videoUrl) {
                 if (videoUrl.includes('edge-hls.growcdnssedge.com')) {
                     videoUrl = videoUrl.replace('https://edge-hls.growcdnssedge.com', '/stream-proxy');
+                } else if (videoUrl.includes('edge-hls.saawsedge.com')) {
+                    videoUrl = videoUrl.replace('https://edge-hls.saawsedge.com', '/saaws-proxy');
                 } else if (videoUrl.includes('media-hls.growcdnssedge.com')) {
                     videoUrl = videoUrl.replace('https://media-hls.growcdnssedge.com', '/media-proxy');
                 } else if (videoUrl.includes('static-proxy.strpst.com')) {

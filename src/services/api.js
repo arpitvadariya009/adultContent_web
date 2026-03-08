@@ -1,7 +1,35 @@
 import axios from 'axios';
 
-// Use local API route to avoid Cross-Origin/AdBlock issues
-const BASE_URL = '/api/reels';
+// ePorner API proxy route
+const EPORNER_PROXY_URL = '/api/eporner';
+
+export const fetchEpornerVideos = async (page = 1, limit = 100, query = '', rate = '', minViews = '') => {
+  try {
+    const params = {
+      page: page,
+      limit: limit,
+      q: query
+    };
+    
+    // Add rate and min_views if provided
+    if (rate) params.rate = rate;
+    if (minViews) params.min_views = minViews;
+    
+    console.log('API Call URL:', `${EPORNER_PROXY_URL}?${new URLSearchParams(params).toString()}`);
+    
+    const response = await axios.get(EPORNER_PROXY_URL, {
+      params: params
+    });
+
+    if (response.status === 200 && response.data) {
+      return response.data;
+    }
+    return null;
+  } catch (error) {
+    console.error('Error fetching ePorner videos:', error);
+    return null;
+  }
+};
 
 export const fetchReels = async () => {
   try {
@@ -17,6 +45,8 @@ export const fetchReels = async () => {
           if (videoUrl) {
               if (videoUrl.includes('edge-hls.growcdnssedge.com')) {
                   videoUrl = videoUrl.replace('https://edge-hls.growcdnssedge.com', '/stream-proxy');
+              } else if (videoUrl.includes('edge-hls.saawsedge.com')) {
+                  videoUrl = videoUrl.replace('https://edge-hls.saawsedge.com', '/saaws-proxy');
               } else if (videoUrl.includes('media-hls.growcdnssedge.com')) {
                   videoUrl = videoUrl.replace('https://media-hls.growcdnssedge.com', '/media-proxy');
               } else if (videoUrl.includes('static-proxy.strpst.com')) {

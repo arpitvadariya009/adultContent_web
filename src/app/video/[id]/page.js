@@ -4,31 +4,42 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
-import { fetchReels } from '@/services/api';
+import { fetchEpornerVideos } from '@/services/api';
 import Link from 'next/link';
 import { FaArrowLeft } from 'react-icons/fa';
-import HLSVideoPlayer from '@/components/HLSVideoPlayer';
+import VideoPlayer from '@/components/VideoPlayer';
 import VideoCard from '@/components/VideoCard';
 
-export default function VideoPlayer() { 
+export default function VideoPlayerPage() { 
   const { id } = useParams();
   const router = useRouter();
-  const [videoUrl, setVideoUrl] = useState('');
-  const [relatedReels, setRelatedReels] = useState([]);
+  const [video, setVideo] = useState(null);
+  const [relatedVideos, setRelatedVideos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     const loadVideo = async () => {
       try {
-        const allReels = await fetchReels();
-        const foundReel = allReels.find(r => r.id.toString() === id);
+        // Fetch multiple pages to find the video
+        let foundVideo = null;
+        let allVideos = [];
+        
+        for (let page = 1; page <= 10; page++) {
+          const data = await fetchEpornerVideos(page, 100);
+          if (data && data.videos) {
+            const video = data.videos.find(v => v.id === id);
+            if (video) {
+              foundVideo = video;
+              allVideos = data.videos.filter(v => v.id !== id);
+              break;
+            }
+          }
+        }
 
-        if (foundReel) {
-          setVideoUrl(foundReel.videoUrl);
-          // Filter out the current video and shuffle/limit if needed
-          const others = allReels.filter(r => r.id.toString() !== id);
-          setRelatedReels(others);
+        if (foundVideo) {
+          setVideo(foundVideo);
+          setRelatedVideos(allVideos.slice(0, 12)); // Show 12 related videos
         } else {
           setError("Video not found");
         }
@@ -61,43 +72,68 @@ export default function VideoPlayer() {
              </div>
            )}
 
-           {!loading && !error && videoUrl && (
-             <div className="w-full max-w-6xl flex flex-col gap-10">
-                {/* Back Button */}
-                <div className="w-full flex justify-start px-2">
-                    <button 
-                        onClick={() => router.back()} 
-                        className="flex items-center gap-2 text-textPrimary hover:text-primary transition-colors"
-                    >
-                        <FaArrowLeft className="text-xl" />
-                        <span className="font-medium">Back</span>
-                    </button>
+           {!loading && !error && video && (
+             <div className="w-full max-w-6xl flex flex-col gap-6 pt-20 animate-slide-up">
+                {/* Title + Stats */}
+                <div className="w-full px-2">
+                    <h1 className="text-xl md:text-2xl font-bold text-textPrimary leading-snug">
+                        {video.title}
+                    </h1>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-textSecondary text-sm">
+                        <span>{video.views?.toLocaleString?.() || 0} views</span>
+                        <span>{video.length_min}</span>
+                        {video.added ? (
+                            <span>
+                                {new Date(video.added).toLocaleDateString()}
+                            </span>
+                        ) : null}
+                    </div>
+
+                    {video.keywords && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            {video.keywords
+                                .split(',')
+                                .map((k) => k.trim())
+                                .filter(Boolean)
+                                .slice(0, 14)
+                                .map((keyword, index) => (
+                                    <span
+                                        key={index}
+                                        className="text-xs px-2.5 py-1 rounded-sm border bg-gray-200/80 text-gray-800 border-gray-300 hover:bg-gray-200 transition-colors dark:bg-black/40 dark:text-textPrimary dark:border-white/10 dark:hover:bg-black/55 truncate max-w-[160px]"
+                                        title={keyword}
+                                    >
+                                        {keyword}
+                                    </span>
+                                ))}
+                        </div>
+                    )}
                 </div>
 
-                <div className="w-full flex flex-col items-center pt-16 animate-slide-up">
-                    <div className="relative w-full max-w-5xl aspect-video bg-black rounded-2xl overflow-hidden border border-textPrimary/10">
-                         <HLSVideoPlayer
-                            src={videoUrl}
-                            className="w-full h-full object-contain"
+                {/* Player */}
+                <div className="w-full px-2">
+                    <div className="relative w-full aspect-video bg-black rounded-sm overflow-hidden border border-textPrimary/10">
+                        <VideoPlayer
+                            src={video.embed}
+                            className="w-full h-full"
                             controls={true}
                             autoPlay={true}
-                          />
-                    </div>
-                    <div className="w-full max-w-4xl mt-4 px-2">
-                        <h1 className="text-2xl font-bold text-textPrimary mb-1">Now Playing</h1>
-                        <p className="text-textSecondary text-sm">Video ID: {id}</p>
+                            isPlaying={true}
+                            hideTopOverlay={true}
+                        />
                     </div>
                 </div>
 
                 {/* Related Videos Grid */}
-                <div className="w-full border-t border-gray-800 pt-8">
-                    <h3 className="text-xl font-semibold mb-6 px-2">More Like This</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-8">
-                        {relatedReels.map((reel) => (
-                            <VideoCard key={reel.id} reel={reel} />
-                        ))}
+                {relatedVideos.length > 0 && (
+                    <div className="w-full border-t border-gray-800 pt-8">
+                        <h3 className="text-xl font-semibold mb-6 px-2">More Like This</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-[5px]">
+                            {relatedVideos.map((video) => (
+                                <VideoCard key={video.id} reel={video} />
+                            ))}
+                        </div>
                     </div>
-                </div>
+                )}
              </div>
            )}
         </div>

@@ -7,10 +7,9 @@ import { fetchReels } from '@/services/api';
 import { FaHeart, FaComment, FaShare, FaVolumeMute, FaVolumeUp } from 'react-icons/fa';
 import HLSVideoPlayer from '@/components/HLSVideoPlayer';
 
-const ReelItem = ({ reel }) => {
+const ReelItem = ({ reel, isMuted }) => {
     const containerRef = useRef(null);
     const [isPlaying, setIsPlaying] = useState(false);
-    const [isMuted, setIsMuted] = useState(true); // Start Muted for Autoplay policy
 
     useEffect(() => {
         const observer = new IntersectionObserver(
@@ -39,11 +38,6 @@ const ReelItem = ({ reel }) => {
         setIsPlaying(!isPlaying);
     };
 
-    const toggleMute = (e) => {
-        e.stopPropagation();
-        setIsMuted(!isMuted);
-    };
-
     return (
         <div ref={containerRef} className="h-screen w-full snap-start relative flex items-center justify-center bg-background border-b border-textPrimary/10">
             {/* Video Container */}
@@ -58,14 +52,6 @@ const ReelItem = ({ reel }) => {
                     onClick={togglePlay}
                     poster={reel.snapshotUrl}
                 />
-                
-                {/* Mute Toggle Button */}
-                <button 
-                    onClick={toggleMute}
-                    className="absolute top-4 right-4 bg-black/50 p-2 rounded-full text-white hover:bg-black/70 transition-colors z-20"
-                >
-                    {isMuted ? <FaVolumeMute size={20} /> : <FaVolumeUp size={20} />}
-                </button>
 
                 {/* Overlay Info */}
                 <div className="absolute bottom-4 left-4 right-16 p-4 pointer-events-none">
@@ -92,24 +78,32 @@ import { useReels } from '@/context/ReelsContext';
 
 export default function Reels() {
   const { reels, loading } = useReels();
+  const [isMuted, setIsMuted] = useState(false);
 
   return (
     <div className="flex bg-background min-h-screen text-textPrimary overflow-hidden h-screen">
       <Sidebar />
       <main className="flex-1 md:ml-64 flex flex-col h-full bg-background relative">
-        <div className="absolute top-0 left-0 w-full z-10">
-            <Header />
-        </div>
+        <Header />
+        <div className="pt-20 h-full relative">
+          <button
+            onClick={() => setIsMuted((v) => !v)}
+            className="absolute top-4 right-4 z-30 bg-black/60 text-white border border-white/15 px-3 py-2 rounded-full hover:bg-black/75 transition-colors"
+            aria-label={isMuted ? 'Unmute' : 'Mute'}
+          >
+            {isMuted ? <FaVolumeMute size={18} /> : <FaVolumeUp size={18} />}
+          </button>
         
-        {loading ? (
-            <div className="flex items-center justify-center h-full text-textSecondary">Loading Reels...</div>
-        ) : (
-            <div className="h-full snap-y snap-mandatory overflow-y-scroll scrollbar-hide">
-                {reels.map((reel) => (
-                    <ReelItem key={reel.id} reel={reel} />
-                ))}
-            </div>
-        )}
+          {loading ? (
+              <div className="flex items-center justify-center h-full text-textSecondary">Loading Reels...</div>
+          ) : (
+              <div className="h-full snap-y snap-mandatory overflow-y-scroll scrollbar-hide">
+                  {reels.map((reel) => (
+                      <ReelItem key={reel.id} reel={reel} isMuted={isMuted} />
+                  ))}
+              </div>
+          )}
+        </div>
       </main>
     </div>
   );
