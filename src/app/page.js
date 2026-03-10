@@ -50,7 +50,7 @@ export default function Home() {
   const handleCategoryClick = (category) => {
     const query = category === "All" ? "" : category;
     setSelectedCategory(query);
-    setCurrentPage(1); // Reset to first page when category changes
+    setCurrentPage(1);
   };
 
   const handleSearch = (e) => {

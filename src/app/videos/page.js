@@ -48,7 +48,7 @@ export default function VideosPage() {
   const handleCategoryClick = (category) => {
     const query = category === "All" ? "" : category;
     setSelectedCategory(query);
-    setCurrentPage(1); // Reset to first page when category changes
+    setCurrentPage(1);
   };
 
   return (
@@ -160,6 +160,7 @@ export default function VideosPage() {
                         </button>
                     </div>
                 )}
+
                </div>
            )}
         </div>

@@ -2,7 +2,6 @@
 
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import VideoPlayer from '@/components/VideoPlayer';
 
 const VideoCard = ({ reel }) => {
     const [isHovered, setIsHovered] = useState(false);
@@ -11,10 +10,10 @@ const VideoCard = ({ reel }) => {
     const [currentThumbIndex, setCurrentThumbIndex] = useState(0);
 
     // ePorner data structure
-    const duration = reel.length_min || "00:00";
+    const duration = reel.length_min || reel.duration || "00:00";
     const views = reel.views ? `${(reel.views / 1000).toFixed(1)}k views` : "0 views";
-    const title = reel.title || `Video #${reel.id}`;
-    const keywordsText = (reel.keywords || '')
+    const title = reel.title || reel.description || reel.username || `Video #${reel.id}`;
+    const keywordsText = (reel.keywords || reel.tags || '')
         .split(',')
         .map((k) => k.trim())
         .filter(Boolean)
@@ -27,7 +26,7 @@ const VideoCard = ({ reel }) => {
     };
 
     const thumbs = (Array.isArray(reel.thumbs) ? reel.thumbs : []).filter((t) => isValidImageUrl(t?.src));
-    const thumbnail = thumbs[0]?.src || '';
+    const thumbnail = thumbs[0]?.src || reel.snapshotUrl || '';
 
     const hoverTimeoutRef = useRef(null);
     const rotationIntervalRef = useRef(null);
@@ -35,7 +34,8 @@ const VideoCard = ({ reel }) => {
     const touchHoldTimeoutRef = useRef(null);
     const touchHoldActiveRef = useRef(false);
     const suppressNextClickRef = useRef(false);
-    const isNewRelease = reel.id && parseInt(reel.id.slice(-1), 36) % 5 === 0;
+    const safeId = reel?.id != null ? String(reel.id) : '';
+    const isNewRelease = safeId ? parseInt(safeId.slice(-1), 36) % 5 === 0 : false;
 
     const stopThumbRotation = () => {
         if (rotationIntervalRef.current) {
@@ -129,16 +129,16 @@ const VideoCard = ({ reel }) => {
         >
             <div className="relative aspect-video glass-panel rounded-sm overflow-hidden transition-all duration-500 transform group-hover:scale-105 border border-textSecondary/20 group-hover:border-primary/50 group-hover:z-10 bg-card">
                 {/* Thumbnail Carousel */}
-                {thumbs.length > 0 && (
+                {thumbnail ? (
                     <img
                         src={thumbs[currentThumbIndex]?.src || thumbnail}
                         alt={title}
                         className="w-full h-full object-cover transition-opacity duration-300 opacity-100"
                         onError={(e) => {
-                            e.target.src = '';
+                            e.target.src = '/assets/icon/app_icon.jpg';
                         }}
                     />
-                )}
+                ) : null}
 
                 {/* Thumbnail Navigation Dots */}
                 {thumbs && thumbs.length > 1 && isHovered && (

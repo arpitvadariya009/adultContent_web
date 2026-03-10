@@ -3,6 +3,8 @@ import axios from 'axios';
 // ePorner API proxy route
 const EPORNER_PROXY_URL = '/api/eporner';
 
+const BASE_URL = '/api/reels';
+
 export const fetchEpornerVideos = async (page = 1, limit = 100, query = '', rate = '', minViews = '') => {
   try {
     const params = {
